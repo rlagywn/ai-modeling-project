@@ -11,11 +11,12 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+from custom_transformers import QuantileClipper
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = "y"
@@ -37,22 +38,6 @@ CATEGORICAL_FEATURES = ["업태구분명", "법정동", "다중이용업소여�
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 
-class QuantileClipper(BaseEstimator, TransformerMixin):
-    """너무 크거나 작은 값(이상치)을 Train 의 1%·99% 지점 값으로 잘라 냅니다.
-    자르는 기준은 fit(=Train) 에서만 정해집니다."""
-
-    def __init__(self, lower=0.01, upper=0.99):
-        self.lower = lower
-        self.upper = upper
-
-    def fit(self, X, y=None):
-        X = np.asarray(X, dtype=float)
-        self.low_ = np.nanquantile(X, self.lower, axis=0)
-        self.high_ = np.nanquantile(X, self.upper, axis=0)
-        return self
-
-    def transform(self, X):
-        return np.clip(np.asarray(X, dtype=float), self.low_, self.high_)
 
 
 def add_basic_columns(df: pd.DataFrame) -> pd.DataFrame:

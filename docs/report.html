@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>강남구 신규 음식점 3년 내 폐업 예측 보고서</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+body { font-family: "Apple SD Gothic Neo", "AppleGothic", sans-serif; font-size: 10.2pt; line-height: 1.55; color: #111; }
+h1 { font-size: 18pt; margin: 0 0 2px; } .sub { color: #555; margin-bottom: 10px; }
+h2 { font-size: 13pt; color: #1a3d7c; border-bottom: 1.5px solid #1a3d7c; padding-bottom: 2px; margin: 16px 0 6px; }
+h3 { font-size: 11pt; margin: 10px 0 4px; color: #1a3d7c; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 9.2pt; page-break-inside: avoid; }
+th, td { border: 1px solid #999; padding: 3px 6px; vertical-align: top; } th { background: #dfe6f1; }
+.figs { display: flex; gap: 8px; margin: 6px 0; page-break-inside: avoid; } .figs figure { flex: 1; margin: 0; text-align: center; }
+figure img { max-width: 100%; } figcaption { font-size: 8.6pt; color: #444; }
+.warn { background: #fff4e0; border-left: 4px solid #e08a00; padding: 4px 8px; margin: 6px 0; page-break-inside: avoid; }
+ul { margin: 3px 0 3px 18px; padding: 0; } .pb { page-break-before: always; }
+</style></head><body>
+
+<h1>강남구 신규 음식점, 3년 안에 폐업할 가게를 미리 고를 수 있을까?</h1>
+<div class="sub">인공지능 모델링 2학기 프로젝트 · 유형 A(분류) · 저장소: github.com/rlagywn/ai-modeling-project</div>
+
+<h2>1. 문제 정의</h2>
+<ul>
+<li><b>질문</b>: 강남구에 새로 인허가된 일반음식점 중 3년(1,095일) 안에 폐업할 가게는 어디인가?</li>
+<li><b>결정자</b>: 강남구 소상공인 지원센터. 예산상 컨설팅할 수 있는 가게는 <b>K=100곳</b>(가정)이고, 새 가게 목록에서 누구에게 먼저 제안할지 정한다.</li>
+<li><b>틀림의 비용</b>: 안전한 가게를 고르면(FP) 컨설팅 1회분 예산과 인력이 낭비되고 그 자리에 진짜 위험한 가게가 빠진다. 폐업할 가게를 놓치면(FN) 창업자의 투자금 손실, 임대 공실, 일자리 감소가 생기며 보통 FP보다 훨씬 크다. 그러나 예산이 100곳으로 정해져 있어 <b>상위 100곳 중 실제 폐업 비율(Precision@100)</b>을 1순위 지표로 쓰고, Recall@100과 PR-AUC를 보조로 본다.</li>
+<li><b>배경</b>: 2025년 음식업 폐업률은 15.14%로 소매업과 함께 가장 높고, 폐업 사업자의 50.9%가 3년 안에 폐업했다(국세청·중기부, 머니투데이 2026-06-30).</li>
+</ul>
+
+<h2>2. 데이터와 전처리</h2>
+<ul>
+<li><b>데이터</b>: 행정안전부 LOCALDATA 강남구 일반음식점 51,709행. 3년을 끝까지 볼 수 있는 2010-01-01~2023-11-25 인허가 18,540행(폐업 36.6%)을 썼다. 정답 y=1은 인허가 후 1,095일 안에 폐업.</li>
+<li><b>시간순 분할</b>: Train 12,226행(2010~2019, 폐업 32.8%) / Valid 3,193행(2020~2021, 40.4%) / Test 3,121행(2022~2023-11-25, 47.2%). 과거 가게로 배우고 미래 가게로 시험하는 실제 상황과 같게 하기 위해서다. 폐업 비율이 해마다 오른다.</li>
+<li><b>특성 7개</b>(개업 시점에 아는 정보만): 시설총규모, 좌표 X·Y, 업태, 법정동, 다중이용업소여부, 개업월. 영업상태·폐업일자·최종수정시점·데이터갱신구분·도로명주소 등 정답을 미리 알려 주는 열은 제외했다(예: 갱신구분 'U'는 100% 생존).</li>
+<li><b>Pipeline</b>: 빈칸 채우기(중앙값·최빈값), Train 1·99% 이상치 자르기, 로그, 표준화, 원핫을 모두 Train에서만 배웠다. 중앙값 81.13 등 저장된 기준값을 Train만으로 다시 계산해 일치함을 확인했다.</li>
+</ul>
+<div class="figs">
+<figure><img src="../reports/figures/01_closure_rate_by_type.png"><figcaption>그림 1. 업종별 3년 내 폐업 비율(Train). 일식 27%~외국음식 38%로 차이가 크지 않다.</figcaption></figure>
+<figure><img src="../reports/figures/02_closure_rate_by_size.png"><figcaption>그림 2. 크기별 폐업 비율(Train). 33㎡ 이하 47%, 99㎡ 초과 27~28%.</figcaption></figure>
+</div>
+
+<h2 class="pb">3. 기준선과 모델 비교 (Valid)</h2>
+<ul>
+<li><b>기준선 1(아무것도 안 함)</b>: 가게 100곳을 무작위로 뽑는다. <b>기준선 2(사람 규칙)</b>: 작은 가게부터 100곳을 뽑는다(그림 2의 관찰에서 정함).</li>
+<li><b>모델 4개</b>: 로지스틱 회귀, 결정트리(깊이5), 랜덤포레스트(300그루, 잎 최소 20), HistGradientBoosting. 모두 Pipeline으로 묶어 Train으로 학습, random_state=42.</li>
+</ul>
+<table><tr><th>순위</th><th>모델</th><th>P@100</th><th>R@100</th><th>PR-AUC</th><th>P@100 (0㎡ 제외)</th></tr>
+<tr><td>1</td><td>랜덤포레스트</td><td>0.91</td><td>0.070</td><td>0.620</td><td>0.81</td></tr>
+<tr><td>2</td><td>HistGradientBoosting</td><td>0.87</td><td>0.067</td><td>0.610</td><td>0.80</td></tr>
+<tr><td>3</td><td>결정트리(깊이5)</td><td>0.82</td><td>0.064</td><td>0.564</td><td>0.75</td></tr>
+<tr><td>4</td><td>로지스틱 회귀</td><td>0.80</td><td>0.062</td><td>0.579</td><td>0.64</td></tr>
+<tr><td>5</td><td>사람 규칙(작은 가게 먼저)</td><td>0.62</td><td>0.048</td><td>0.593</td><td>0.28</td></tr>
+<tr><td>6</td><td>무작위 100곳</td><td>0.39</td><td>0.030</td><td>0.399</td><td>0.39</td></tr></table>
+<div class="figs"><figure style="flex:0 0 62%"><img src="../reports/figures/03_scoreboard.png"><figcaption>그림 3. 순위표 막대그래프(Valid P@100). 회색=기준선.</figcaption></figure></div>
+<ul>
+<li><b>예상과 달랐던 점</b>: 나는 HistGradientBoosting>랜덤포레스트>로지스틱>결정트리로 예상했지만, 실제는 랜덤포레스트>HGB>결정트리>로지스틱이었다. 결정트리가 꼴찌가 아니었다. 1·2위 차이 0.04는 상위 100곳이라는 작은 표본의 흔들림일 수 있어 우열을 단정하지 않는다(교차 검증은 하지 않았다).</li>
+</ul>
+<div class="warn"><b>점수가 너무 높아 누수를 의심했다.</b> 다중이용업소여부를 빼도 0.90으로 그대로였고, 상위 100곳을 열어 보니 <b>시설총규모가 0㎡</b>인 가게가 많았다. 0㎡는 실제 면적이 아니라 '값 없음'으로 보이며, Train 36곳 중 94%, Valid 56곳 중 100%가 폐업했다. 0㎡ 가게를 빼면 랜덤포레스트는 0.81, 사람 규칙은 0.62→<b>0.28</b>로 떨어진다. 그래서 순위표에 '0㎡ 제외' 열을 추가했다. 0㎡의 원인(입력 규칙인지, 폐업 뒤 처리인지)은 데이터만으로 확인하지 못했다.</div>
+
+<h2>4. 과적합 · 지표 · 해석</h2>
+<div class="figs">
+<figure><img src="../reports/figures/04_overfit.png"><figcaption>그림 4. 과적합 실험: 결정트리 깊이별 Train·Valid 점수.</figcaption></figure>
+<figure><img src="../reports/figures/05_precision_recall_by_k.png"><figcaption>그림 5. K를 늘리면 정밀도는 내려가고 재현율은 오른다(Valid).</figcaption></figure>
+</div>
+<ul>
+<li><b>과적합</b>: 깊이를 1→30으로 키우면 Train PR-AUC는 0.37→0.99로 오르지만 Valid는 깊이 3~5에서 0.56으로 최대인 뒤 0.43까지 내려간다. 깊이 30에서는 Train P@100이 1.0으로 가게를 외워 버렸다. 그래서 최종 후보인 랜덤포레스트는 잎 최소 20으로 복잡도를 제한했다.</li>
+<li><b>지표 선택</b>: 예산이 K=100으로 고정이므로 "고른 100곳이 얼마나 맞았나"가 곧 성과다. 정확도는 클래스 비율에 흔들려 쓰지 않았다. K=25는 0.96, K=100은 0.91, K=500은 0.67이고 재현율은 0.02→0.07→0.26이다. 즉 K=100으로는 Valid 폐업 가게 1,291곳 중 7%만 만난다.</li>
+<li><b>모델이 본 열</b>(순열 중요도, 시설총규모 0.160 ≫ 법정동 0.028 > 다중이용업소 0.019, 업태·개업월은 거의 0): 모델은 사실상 가게 크기, 특히 0㎡ 값에 의존한다.</li>
+<li><b>최종 모델 선택 이유</b>: ① Valid P@100이 가장 높고 0㎡를 빼도 1위, ② 잎 최소 크기로 과적합을 줄였고 Train(0.98)과 Valid(0.91) 격차가 결정트리 깊이 30만큼 크지 않음, ③ 로지스틱보다 높고 HGB와 비슷하면서 더 단순.</li>
+</ul>
+
+<h2 class="pb">5. 최종 판정 (Test, 한 번만 사용)</h2>
+<p>Valid로 정한 랜덤포레스트를 Train으로 학습해 Test를 <b>한 번</b> 채점했다. Test를 읽는 코드는 <code>src/final_test.py</code> 한 곳뿐이다.</p>
+<table><tr><th>대상</th><th>P@100</th><th>R@100</th><th>PR-AUC</th><th>P@100 (0㎡ 제외)</th></tr>
+<tr><td>랜덤포레스트(최종)</td><td>1.00</td><td>0.068</td><td>0.738</td><td>0.76</td></tr>
+<tr><td>사람 규칙(작은 가게 먼저)</td><td>0.98</td><td>-</td><td>-</td><td>0.65</td></tr>
+<tr><td>무작위 100곳(기대값)</td><td>0.47</td><td>-</td><td>-</td><td>0.47</td></tr></table>
+<div class="figs">
+<figure style="flex:0 0 46%"><img src="../reports/figures/08_confusion_matrix_test.png"><figcaption>그림 6. Test 혼동행렬: TP 100, FP 0, FN 1,374, TN 1,647.</figcaption></figure>
+<figure><img src="../reports/figures/07_importance.png"><figcaption>그림 7. 모델이 본 열(Valid 순열 중요도).</figcaption></figure>
+</div>
+<div class="warn"><b>1.00을 그대로 믿으면 안 된다.</b> 모델이 뽑은 상위 100곳은 <b>전부 시설총규모 0㎡ 가게</b>였다. Test에는 0㎡ 가게가 272곳이고 그중 270곳이 폐업했다. 0㎡ 가게 비율은 Train 0.3%, Valid 1.8%, Test 8.7%로 계속 늘었다. 0㎡를 뺀 점수 0.76이 '크기·동 같은 정상 정보'로 얻은 성능에 더 가깝고, 이는 무작위(0.47)보다 분명히 높다. 사람 규칙도 0.98이지만 같은 이유이며 0㎡를 빼면 0.65다.</div>
+<ul>
+<li><b>해석</b>: 모델은 기준선보다 낫지만(0.76 vs 0.65 vs 0.47, 0㎡ 제외) 재현율이 6.8%라서 <b>가장 확실한 100곳을 고르는 용도</b>로만 쓸 수 있다. Test는 0㎡ 가게 때문에 Valid와 점수 차이가 커서, 이 점수가 다음 해에도 유지된다고 말할 수 없다.</li>
+<li><b>Test에서 모델을 고치지 않았다</b>: 0㎡ 문제를 알게 된 뒤에도 Test 결과를 보고 모델·특성을 바꾸지 않았다(Test 재사용 금지).</li>
+</ul>
+
+<h2 class="pb">6. AI 활용과 검증</h2>
+<table><tr><th style="width:12%">단계</th><th>AI에게 맡긴 것</th><th>내가 직접 한 것</th></tr>
+<tr><td>전처리</td><td>시간순 분할 코드, 빈칸 채우기·이상치 자르기·로그·표준화·원핫 Pipeline 작성, 탐색 그래프 2개</td><td>정답 y 기준(1,095일)과 분할 연도 결정. 정답 누설 열 목록 검토(다중이용업소여부는 의심이 남아 따로 점검). 중앙값 81.13 등 기준값이 Train에서만 나왔는지 다시 계산해 확인</td></tr>
+<tr><td>모델 비교</td><td>기준선 2개와 모델 4개 학습, scoreboard.csv 기록, 과적합·K곡선·혼동행렬·중요도 그래프</td><td>사람 규칙(작은 가게 먼저) 선택. 실험 전 예상 순위를 ai_log.md에 기록하고 결과와 비교. Valid 0.91이 너무 높아 누수를 의심해 0㎡ 가게 문제를 찾고 '0㎡ 제외' 점수를 추가하게 함</td></tr>
+<tr><td>보고서</td><td>표·그림 정리, 문장 다듬기, 초안 작성</td><td>질문·결정자·틀림의 비용 정의, 최종 모델 선택 이유, 제안, 회고</td></tr></table>
+<h3>검증한 숫자 3개 (Test)</h3>
+<table><tr><th style="width:5%">숫자</th><th>AI가 낸 값</th><th>내가 확인한 방법</th><th style="width:9%">일치 여부</th></tr>
+<tr><td>1</td><td>Test 정답 비율 47.2% (1,474/3,121)</td><td>pandas 대신 파이썬 <code>csv</code> 모듈로 예측 결과 3,121행의 y를 직접 합산 → 1,474, 0.4723</td><td>일치</td></tr>
+<tr><td>2</td><td>0㎡ 가게 272곳, 그중 폐업 270곳</td><td><code>csv</code> 모듈로 시설총규모=0인 행을 직접 세고 y를 합산 → 272곳, 270곳</td><td>일치</td></tr>
+<tr><td>3</td><td>랜덤포레스트 Test P@100 = 1.00, 상위 100곳이 전부 0㎡</td><td>내가 만든 함수 대신 파이썬 <code>sorted</code>로 점수순 정렬 후 상위 100곳의 y 합산 → 100/100, 그중 0㎡ 100곳. 0㎡ 제외 후 상위 100곳 재순위 → 0.76</td><td>일치</td></tr></table>
+<p style="font-size:9pt">Valid 숫자 3개(정답 비율 0.4043, 0㎡ 56곳 전부 폐업, P@100 0.91)도 같은 방식으로 확인해 모두 일치했다. 검증 코드는 AI가 작성·실행했으므로, 3번은 모델 점수는 그대로 쓰고 <b>채점 계산만</b> 다른 방법으로 확인한 것이다. 전체 요청 기록은 저장소의 <code>ai_log.md</code>에 있다.</p>
+
+<h2>7. 제안 · 한계 · 회고</h2>
+<ul>
+<li><b>제안</b>: ① 지원센터는 모델이 고른 100곳 중 <b>0㎡로 기록된 가게는 원본 기록부터 확인</b>한 뒤 대상을 정한다. 0㎡의 정체를 모르는 채 모델만 믿으면 입력 오류에 예산을 쓸 수 있다. ② 이 모델은 '가장 확실한 100곳'을 고르는 데만 쓴다(재현율 7%). 전체 폐업 예방에는 다른 방법이 필요하다. ③ 0㎡ 가게를 뺀 모델(0.76)을 다음 판정의 기준으로 삼는다.</li>
+<li><b>한계</b>: 폐업 이유가 없다(양도·이전도 폐업으로 기록). 강남구 한 곳만 다룬다. 경쟁 가게 수, 유동인구, 임대료가 없다. 0㎡ 가게의 원인을 확인하지 못했고, 모델 우열은 교차 검증 없이 Valid 하나로 정했다. Test는 0㎡ 가게 때문에 Valid와 점수 차이가 크다.</li>
+<li><b>회고</b>: 점수가 높다고 좋은 모델이 아니었다. Valid 0.91을 의심해 상위 100곳을 열어 본 것이 이번 프로젝트에서 가장 중요한 일이었다. 다음에는 ① 모델을 만들기 전에 각 열의 이상값(0, 빈칸 코드)부터 점검하고, ② 점수와 함께 '그 점수가 어디서 왔는지'를 항상 확인하며, ③ 모델 비교에 교차 검증을 넣겠다. 예상을 먼저 적은 덕에 내 직감(HGB 1위, 결정트리 꼴찌)이 틀렸다는 것도 알 수 있었다.</li>
+</ul>
+<p style="font-size:9pt;color:#555">재현: README의 순서대로 실행하면 같은 숫자가 나온다(random_state=42, Python 3.14, scikit-learn 1.10.0).</p>
+</body></html>

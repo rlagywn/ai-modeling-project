@@ -6,6 +6,9 @@
 """
 import sys
 
+import matplotlib
+import matplotlib.pyplot as plt
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -14,6 +17,11 @@ from sklearn.pipeline import Pipeline
 
 from models import K, SEED, precision_recall_at_k
 from preprocess import ROOT, TARGET, add_basic_columns, build_preprocessor, load_xy
+
+
+matplotlib.use("Agg")
+plt.rcParams["font.family"] = "AppleGothic"
+plt.rcParams["axes.unicode_minus"] = False
 
 
 def main():
@@ -37,6 +45,19 @@ def main():
     print(f"Test 정답 비율 {y_te.mean():.3f}")
     print(f"Precision@100 {p:.3f} / Recall@100 {r:.3f} / PR-AUC {average_precision_score(y_te, s):.3f} / P@100(0㎡제외) {p0:.3f}")
     print("혼동행렬\n", confusion_matrix(y_te, pred))
+    # 검증용: test.csv 를 다시 읽지 않도록 예측 결과를 따로 저장
+    pd.DataFrame({"score": s, "y": y_te, "시설총규모": X_te["시설총규모"].to_numpy()}).to_csv(
+        ROOT / "reports" / "test_predictions.csv", index=False)
+    cm = confusion_matrix(y_te, pred)
+    fig, ax = plt.subplots(figsize=(4.8, 4)); ax.imshow(cm, cmap="Blues")
+    names = [["TN 안전→안전", "FP 안전인데 선택"], ["FN 폐업인데 놓침", "TP 폐업→선택"]]
+    for i in range(2):
+        for j in range(2):
+            ax.text(j, i, f"{names[i][j]}\n{cm[i, j]}", ha="center", va="center",
+                    color="white" if cm[i, j] > cm.max() / 2 else "black")
+    ax.set_xticks([0, 1], ["예측: 선택 안 함", "예측: 선택(상위100)"]); ax.set_yticks([0, 1], ["실제: 생존", "실제: 폐업"])
+    ax.set_title("혼동행렬 (Test, 최종)"); fig.tight_layout()
+    fig.savefig(ROOT / "reports" / "figures" / "08_confusion_matrix_test.png", dpi=150)
     pd.DataFrame([{"모델": "랜덤포레스트(최종)", "Test_Precision@100": round(p, 3), "Test_Recall@100": round(r, 3),
                    "Test_PR-AUC": round(average_precision_score(y_te, s), 3),
                    "Test_P@100(0㎡제외)": round(p0, 3)}]).to_csv(ROOT / "scoreboard_test.csv", index=False, encoding="utf-8-sig")

@@ -1,0 +1,2 @@
+﻿모델,Test_Precision@100,Test_Recall@100,Test_PR-AUC,Test_P@100(0㎡제외)
+랜덤포레스트(최종),1.0,0.068,0.738,0.76

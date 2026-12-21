@@ -19,3 +19,8 @@ python3 -m venv .venv
 ## 폴더
 - `docs/` 주제 카드, 데이터 카드, 보고서 초안
 - `src/` 코드, `reports/` 그래프·표, `scoreboard.csv` 순위표, `ai_log.md` AI 사용 기록, `claude.md` 규칙
+
+## 산출물
+- 보고서: `docs/report.pdf` (원본 `docs/report.html`), 6절 표는 `docs/report_section6.md`
+- Test 점수: `scoreboard_test.csv`, 예측 결과 `reports/test_predictions.csv`
+- 주의: 시설총규모 0㎡ 가게가 점수를 부풀린다. 보고서 3·5절 참고.

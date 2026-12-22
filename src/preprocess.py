@@ -43,7 +43,10 @@ FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 def add_basic_columns(df: pd.DataFrame) -> pd.DataFrame:
     """원본 열을 특성으로 쓸 수 있는 모양으로 바꿉니다. (기준값을 배우지 않는 단순 변환)"""
     out = pd.DataFrame(index=df.index)
-    out["시설총규모"] = pd.to_numeric(df["시설총규모"], errors="coerce")
+    # 0㎡는 '진짜 면적'이 아니라 '값 없음'입니다. (Train 94%, Valid 100%가 폐업, 폐업까지 중앙값 4~14일
+    # → 인허가 직후 취소된 기록으로 보임) 그대로 두면 모델이 "0㎡=폐업"을 외워 점수가 부풀므로
+    # 빈칸(NaN)으로 바꿔 아래 파이프라인에서 Train 중앙값으로 채웁니다.
+    out["시설총규모"] = pd.to_numeric(df["시설총규모"], errors="coerce").replace(0, np.nan)
     out["좌표정보(X)"] = pd.to_numeric(df["좌표정보(X)"], errors="coerce")
     out["좌표정보(Y)"] = pd.to_numeric(df["좌표정보(Y)"], errors="coerce")
     out["업태구분명"] = df["업태구분명"]

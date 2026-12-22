@@ -23,4 +23,4 @@ python3 -m venv .venv
 ## 산출물
 - 보고서: `docs/report.pdf` (원본 `docs/report.html`), 6절 표는 `docs/report_section6.md`
 - Test 점수: `scoreboard_test.csv`, 예측 결과 `reports/test_predictions.csv`
-- 주의: 시설총규모 0㎡ 가게가 점수를 부풀린다. 보고서 3·5절 참고.
+- 주의: 시설총규모 0㎡ 가게(Train 36곳, Valid 56곳)는 거의 다 폐업해 점수를 부풀렸다. 지금은 `preprocess.py`에서 0㎡를 빈칸으로 바꿔 처리한다. 수정 후 Valid 랜덤포레스트 P@100은 0.91 → 0.82. `docs/report.pdf`와 `scoreboard_test.csv`는 수정 전 값이다.
